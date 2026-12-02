@@ -1,11 +1,13 @@
 name: Deploy to Production
 
 # main にマージしたら、本番に出す前に利用者の承認を待つ。
-#   1. notify:  マージした PR に、承認・却下の画面のリンクをコメントする
+#   1. notify:  マージした PR に、承認・却下の画面のリンクをコメントし、ラベル「承認待ち」を付ける
 #   2. approve: Environment「production」の承認を待つ（承認者は Settings → Environments → production で設定する）
 #   3. deploy:  承認されたら本番に出す（deploy.sh を用意して使う）
 #   4. tag:     承認したコミットにタグ release-<番号> を付ける（本番に出した版の記録）
-#   5. project: GitHub Projects の「承認待ち」にある PR のうち、今回出したものを「本番反映済み」に移す
+#   5. labels:  ラベル「承認待ち」の PR のうち、今回出したものを「本番反映済み」に付け替える
+#   6. project: GitHub Projects の「承認待ち」にある PR のうち、今回出したものを「本番反映済み」に移し、
+#               マージせずに閉じた PR をアーカイブする
 # 詳しい設定の手順は README の「新しいリポジトリを作ったら行う設定」を参照
 on:
   push:
@@ -19,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      issues: write
       pull-requests: write
     steps:
       # マージした PR に承認・却下のリンクを書き込む（通知からそのまま開けるように）
@@ -36,6 +39,8 @@ jobs:
             - 「Review deployments」→「production」→「Approve and deploy」または「Reject」
           BODY
           )"
+          # PR の一覧で、承認待ちのものを絞り込めるようにする（承認後に labels ジョブが「本番反映済み」に付け替える）
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/labels" -f "labels[]=承認待ち" >/dev/null
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -77,6 +82,26 @@ jobs:
           git tag "$tag" "$GITHUB_SHA"
           git push origin "$tag"
 
+  labels:
+    runs-on: ubuntu-latest
+    needs: deploy
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 「今回出したコミットに含まれる PR か」を調べるため、履歴をすべて取る
+          fetch-depth: 0
+
+      - name: Relabel released PRs to 本番反映済み
+        run: .github/scripts/relabel-released.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASED_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+
   project:
     runs-on: ubuntu-latest
     needs: deploy
@@ -86,7 +111,7 @@ jobs:
           # 「今回出したコミットに含まれる PR か」を調べるため、履歴をすべて取る
           fetch-depth: 0
 
-      - name: Move released PRs to 本番反映済み
+      - name: Move released PRs to 本番反映済み and archive closed PRs
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::PROJECT_TOKEN secret is not set. プロジェクトの列は移さない"

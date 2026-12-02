@@ -42,12 +42,17 @@ PR を作ったら、毎回ラベルとマイルストーンを付ける（`mcp_
   - 画面 → `screen`、見た目 → `design`、CI・デプロイ → `ci-cd`、文書 → `documentation`
   - リファクタリング → `refactor`、テスト → `test`、開発環境・パッケージ → `setup`
   - Dependabot の PR は、`dependencies`・`javascript` に加えて `setup` を付ける
+  - `承認待ち`・`本番反映済み` は `cd.yml` が自動で付け外しするので、Claude は付けない
+    - マージすると `承認待ち` が付き、承認して本番に出ると、今回出した版に含まれる PR だけが `本番反映済み` に付け替わる（`cd.yml` の `labels` ジョブ、`.github/scripts/relabel-released.sh`）
+    - 却下（Reject）した版の PR は `承認待ち` のまま残り、次に承認した版に含まれた時点で付け替わる（main に入ったままなので、次の承認で一緒に本番に出るため）
+    - 承認待ちの PR の一覧: Pull requests タブで `is:pr is:merged label:承認待ち` と絞り込む
 - **マイルストーン**: プロジェクトごとに決めて、ここに番号と意味を書く（例: 「保守・運用」に日々の改善・修正をまとめる）
 - **プロジェクト**: GitHub Projects の列は自動で動くので、Claude が操作する必要はない（作り方は README の「8. GitHub Projects を作る」）
   - 未着手: 開いた Issue と PR が自動で入る
   - 作業中: 手で移す
   - 承認待ち: PR をマージすると移る
   - 本番反映済み: 承認されると `cd.yml` の `project` ジョブが、今回出した版に含まれる PR を移す（`.github/scripts/move-released-to-done.sh`）。閉じた Issue もここに移る
+  - マージせずに閉じた PR（Dependabot の PR をまとめて取り込んだときなど）は、どの列にも自動で動かないので、`project` ジョブが承認のたびにアーカイブする（プロジェクトの「Item closed」は Issue だけが対象のため。PR が閉じたときに動くワークフローにすると、Dependabot が閉じた場合に Secrets の `PROJECT_TOKEN` が渡されないので、承認時に行う）。しまったものは右上の … → Archived items で見られ、Restore で戻せる
   - 列の名前「承認待ち」「本番反映済み」は、スクリプトが名前で探すので変えない
 
 ### Issue の作り方

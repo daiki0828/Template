@@ -1,7 +1,6 @@
 name: Run Tests
 permissions:
   contents: read
-  pull-requests: write
 
 # いつ実行するか：mainへのPush時と、PR作成時
 on:
@@ -9,6 +8,11 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+
+# 同じ PR に新しい push があったら、古い方の実行は止める（結果を待つ意味がないため）
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -24,11 +28,22 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '24'
-        
-    # 3. 依存ライブラリのインストール
+        cache: 'npm'
+
+    # 3. node_modules を丸ごと取っておき、package-lock.json が同じなら npm ci を飛ばす
+    #    （Node.js の版を変えたら、キーの node24 も合わせて変える）
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache@v4
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+    # 4. 依存ライブラリのインストール（package-lock.json のとおりに入れる）
     - name: Install dependencies
-      run: npm install
-      
-    # 4. テストの実行
+      if: steps.modules.outputs.cache-hit != 'true'
+      run: npm ci
+
+    # 5. テストの実行
     - name: Run test
       run: npm test

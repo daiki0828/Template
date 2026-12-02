@@ -55,6 +55,12 @@ Template repository からリポジトリを作っても、**ファイル以外�
 
 ラベルの使い分けは `CLAUDE.md` の「ラベル・マイルストーン・プロジェクト」に書いてある。
 
+ラベル **`承認待ち`**・**`本番反映済み`** は、`cd.yml` が自動で付け外しする（手で付けなくてよい）。
+- マージすると、その PR に `承認待ち` が付く
+- 承認して本番に出ると、今回出した版に含まれる PR だけが `本番反映済み` に付け替わる（`.github/scripts/relabel-released.sh`）。承認を待つ間にマージされた別の PR や、却下（Reject）した版の PR は `承認待ち` のまま残り、次に承認した版に含まれた時点で付け替わる
+- 承認待ちの PR の一覧は、**Pull requests** タブで `is:pr is:merged label:承認待ち` と絞り込むと見られる
+- 先に [3.](#3-ラベルを反映する) でラベルを作っておく（ラベルがないと、付けるときにエラーになる）
+
 ### 4. マイルストーンを作る
 1. **Issues** タブ → **Milestones** → **New milestone**
 2. プロジェクトの大きな目標ごとに作る（例: 「保守・運用」「○○の公開」）。期限（Due date）が決まっていれば入れる。期限を入れると、ロードマップのビューに目印が出る
@@ -129,6 +135,8 @@ Issue と PR をカンバン（ボード）で管理する。列は次の 4 つ�
 
    - Auto-archive items は、閉じた・マージしてから 4 週間たったものを自動でしまう。しまったものは右上の **…** → **Archived items** で見られ、**Restore** で戻せる
    - マージしてから 4 週間以上承認しないと、PR が「承認待ち」のまましまわれ、承認しても「本番反映済み」に移らない。そのときは Archived items から戻す
+   - **マージせずに閉じた PR**（Dependabot の PR をまとめて取り込んだときなど）は、Item closed の対象外なので「未着手」に残る。これは、承認のたびに `cd.yml` の `project` ジョブがアーカイブする（Archived items から戻せる）
+     - PR が閉じたときに動くワークフローにしないのは、Dependabot が閉じた場合に Secrets（`PROJECT_TOKEN`）が渡されず動かないため
 4. **トークンを作る**（承認後に「本番反映済み」へ移すのに使う）
    - 右上のアイコン → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)**
    - **Note** に用途（例: `<リポジトリ名> project`）、**Expiration** に期限（例: 1 年）、**Scopes** は **`project` だけ**にチェックして作る
@@ -181,9 +189,11 @@ Issue の種類（Type）は Task・Bug・Feature の 3 つ。Issue テンプレ
 ## ふだんの流れ（PR から本番まで）
 1. 作業用のブランチで変更し、PR を**ドラフト**で作る（ドラフトは「作業中なのでマージしない」という目印）。ラベルとマイルストーンを付ける
 2. 作業が終わり、CI（`ci.yml`）がすべて成功したら **Ready for review** にする。Ready for review の PR だけマージする
-3. マージすると、PR に承認・却下の画面のリンクがコメントされ、本番の前で止まる。プロジェクトでは「承認待ち」に移る
+3. マージすると、PR に承認・却下の画面のリンクがコメントされ、ラベル `承認待ち` が付いて、本番の前で止まる。プロジェクトでは「承認待ち」に移る
+   - 承認待ちの PR の一覧: **Pull requests** タブで `is:pr is:merged label:承認待ち` と絞り込む
 4. 動きを確かめて、Actions の画面（またはスマホの通知）の **Review deployments** → **production** → **Approve and deploy**
-5. 本番に出る（`deploy.sh`）→ 承認したコミットに `release-<番号>` のタグが付く → プロジェクトで「本番反映済み」に移る
+5. 本番に出る（`deploy.sh`）→ 承認したコミットに `release-<番号>` のタグが付く → 今回出した版に含まれる PR が、ラベルは `本番反映済み` に付け替わり、プロジェクトでは「本番反映済み」に移る
+   - あわせて、マージせずに閉じた PR がプロジェクトからアーカイブされる（右上の **…** → **Archived items** で見られ、**Restore** で戻せる）
 
 本番に出した版は、リポジトリの **Tags** の `release-<番号>` で確かめられる。
 
@@ -204,9 +214,12 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 
 ### 雛形（そのまま利用する土台）
 - `package.json` — npm scripts・依存関係の定義
-- `.github/workflows/ci.yml` — main への push・PR のときにテストを実行（Node.js 24）
-- `.github/workflows/cd.yml` — main へのマージ後、承認を待ってから本番に出す（`deploy.sh`）。承認した版に `release-<番号>` のタグを付け、GitHub Projects の列も動かす
-- `.github/scripts/move-released-to-done.sh` — 承認後に、GitHub Projects の「承認待ち」の PR のうち今回出したものを「本番反映済み」へ移す（個人・組織どちらのプロジェクトにも対応）
+- `package-lock.json` — 入れたパッケージの版の記録（CI はこのとおりに入れる。`npm install` で自動で書き換わるので、一緒にコミットする）
+- `.gitignore` — Git に入れないもの（`node_modules`）
+- `.github/workflows/ci.yml` — main への push・PR のときにテストを実行（Node.js 24）。`node_modules` を取っておき、`package-lock.json` が変わらなければ `npm ci` を飛ばす。同じ PR に新しい push があると、古い実行は止まる
+- `.github/workflows/cd.yml` — main へのマージ後、承認を待ってから本番に出す（`deploy.sh`）。承認した版に `release-<番号>` のタグを付け、ラベルの付け替えと GitHub Projects の列の移動もする
+- `.github/scripts/relabel-released.sh` — 承認後に、ラベル `承認待ち` の PR のうち今回出したものを `本番反映済み` に付け替える
+- `.github/scripts/move-released-to-done.sh` — 承認後に、GitHub Projects の「承認待ち」の PR のうち今回出したものを「本番反映済み」へ移し、マージせずに閉じた PR をアーカイブする（個人・組織どちらのプロジェクトにも対応）
 - `.github/workflows/sync-labels.yml` — `labels.json` の内容を GitHub のラベルへ反映
 - `.github/dependabot.yml` — 依存パッケージの自動更新
 - `.github/ISSUE_TEMPLATE/` — 不具合の報告・機能の要望・調査の Issue テンプレート（種類 Type も自動で付く）

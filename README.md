@@ -221,6 +221,8 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 - `.github/scripts/relabel-released.sh` — 承認後に、ラベル `承認待ち` の PR のうち今回出したものを `本番反映済み` に付け替える
 - `.github/scripts/move-released-to-done.sh` — 承認後に、GitHub Projects の「承認待ち」の PR のうち今回出したものを「本番反映済み」へ移し、マージせずに閉じた PR をアーカイブする（個人・組織どちらのプロジェクトにも対応）
 - `.github/workflows/sync-labels.yml` — `labels.json` の内容を GitHub のラベルへ反映
+- `.github/workflows/cleanup-branches.yml` — 使い終わったブランチをまとめて消す（手で動かす。Actions の画面の「Run workflow」）。main に取り込み済みのブランチと、閉じた PR のブランチを消し、main と開いている PR のブランチは残す。はじめは「試し」（一覧を出すだけ）で、消すときは `dry_run` のチェックを外す。一覧は実行のまとめ（Summary）のページに表で出る
+- `.github/scripts/cleanup-branches.sh` — 上の中身。テストは `bash .github/scripts/tests/cleanup-branches.test.sh`
 - `.github/dependabot.yml` — 依存パッケージの自動更新
 - `.github/ISSUE_TEMPLATE/` — 不具合の報告・機能の要望・調査の Issue テンプレート（種類 Type も自動で付く）
 - `.github/pull_request_template.md` — PR テンプレート

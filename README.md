@@ -28,7 +28,7 @@ Template repository からリポジトリを作っても、**ファイル以外�
 - [ ] [6. 本番の前に承認を待つ（Environments）](#6-本番の前に承認を待つenvironments)
 - [ ] [7. Secrets と Variables を登録する](#7-secrets-と-variables-を登録する)
 - [ ] [8. GitHub Projects を作る](#8-github-projects-を作る)
-- [ ] [9. Issue の日付の項目を作る（任意）](#9-issue-の日付の項目を作る任意)
+- [ ] [9. Issue の項目を作る（任意）](#9-issue-の項目を作る任意)
 - [ ] [10. セキュリティの設定](#10-セキュリティの設定)
 - [ ] [11. スマホで承認・却下できるようにする](#11-スマホで承認却下できるようにする)
 - [ ] [12. テンプレートと CLAUDE.md をプロジェクトに合わせる](#12-テンプレートと-claudemd-をプロジェクトに合わせる)
@@ -150,20 +150,22 @@ Issue と PR をカンバン（ボード）で管理する。列は次の 4 つ�
    | ボード | Board（Status の列）。View → Fields で Labels・Milestone・Type をカードに出す | 進み具合を見る |
    | 一覧 | Table。View → Fields で Labels・Milestone・Type、Sort by を Updated | 種類・目標を並べて見る。最近動いたものが上に来る |
    | マイルストーン別 | Board で、View → **Swimlanes** を Milestone | 目標ごとに、どこまで進んだかを見る（Board の列の分け方は Status しか選べないので、Swimlanes を使う） |
-   | ロードマップ | Roadmap で、View → Dates に開始日・終了日（または Milestone） | 予定を時間軸で見る（[9.](#9-issue-の日付の項目を作る任意) の日付の項目が必要） |
+   | ロードマップ | Roadmap で、View → Dates に開始日・終了日（または Milestone） | 予定を時間軸で見る（[9.](#9-issue-の項目を作る任意) の日付の項目が必要） |
 
    - マイルストーン別で、絞り込みの欄に `-status:本番反映済み` と入れると、目標ごとの残りの作業だけを見られる
    - 「作業中」の列の **…** → **Set limit** で上限（例: 3）を決めると、抱えすぎたときに知らせてくれる
 6. **Insights（任意）**: 右上の **Insights** で、Status ごとの件数や、完了した数の推移のグラフを作れる
 
-### 9. Issue の日付の項目を作る（任意）
-予定（いつ始めて、いつまでに終わらせるか）を管理したいときに作る。
+### 9. Issue の項目を作る（任意）
+優先度と予定（いつ始めて、いつまでに終わらせるか）を管理したいときに作る。
 
 1. アカウント（組織のリポジトリなら組織）の **Settings** → **Planning** → **Issue fields** → 新しい項目
 2. 名前 `開始日`、種類 **Date**、**Permissions** は Restricted のままでよい
 3. **Pin to issues** の鉛筆のマークで、Task・Bug・Feature（必要なら種類のない Issue も）を選ぶ（選ばないと、日付が入っていない Issue の画面に項目が出ない）
 4. **Create** で作る。同じように `終了日` も作る
-5. プロジェクトの表のビューで **＋ Add field** から追加すると、日付の列が出る
+5. 同じように、名前 `優先度`、種類 **Single select**、選択肢 `高`・`中`・`低` を作る
+6. プロジェクトの表のビューで **＋ Add field** から追加すると、列が出る
+7. 作った項目の ID を、`CLAUDE.md` の「Issue の作り方」に書く（Claude Code が REST で値を入れるときに使う。調べ方も同じところに書いてある）
 
 Issue の種類（Type）は Task・Bug・Feature の 3 つ。Issue テンプレートから作ると自動で付く（不具合の報告 → Bug、機能の要望 → Feature、調査・質問 → Task）。
 

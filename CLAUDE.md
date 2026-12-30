@@ -53,11 +53,12 @@ PR を作ったら、毎回ラベルとマイルストーンを付ける（`mcp_
   - `文書の整備`（番号 3）: README・CLAUDE.md の手順や説明を整える
 - **プロジェクト**: GitHub Projects の列は自動で動くので、Claude が操作する必要はない（作り方は README の「8. GitHub Projects を作る」）
   - 未着手: 開いた Issue と PR が自動で入る
-  - 作業中: 手で移す
+  - 作業中: PR を開いた（ドラフトも含む）・開き直した・説明を書き直したときに、`project-in-progress.yml` がその PR と、説明の `Closes #番号` で結び付いた開いている Issue を移す（「未着手」か列が空のものだけ。`.github/scripts/move-opened-to-in-progress.sh`、テストは `bash .github/scripts/tests/move-opened-to-in-progress.test.sh`）。Issue だけで作業するときは手で移す
+  - 種類: 選択肢の項目「種類」（`PR`・`Issue`）。PR を開いた・開き直した・説明を書き直したときに、`project-in-progress.yml` が PR に「PR」を入れる（Issue には入れない）。Dependabot の PR などでは、この仕組みが動かない（Secrets が渡らない）ので、本番反映の承認のたびに `cd.yml` の `project` ジョブが「種類」の空の PR に「PR」を入れる（`.github/scripts/move-released-to-done.sh`、テストは `bash .github/scripts/tests/move-released-to-done.test.sh`）。ボードの並べ方を「種類」→「優先度」にして、どの列でも PR を Issue より上に出す
   - 承認待ち: PR をマージすると移る
   - 本番反映済み: 承認されると `cd.yml` の `project` ジョブが、今回出した版に含まれる PR を移す（`.github/scripts/move-released-to-done.sh`）。閉じた Issue もここに移る
   - マージせずに閉じた PR（Dependabot の PR をまとめて取り込んだときなど）は、どの列にも自動で動かないので、`project` ジョブが承認のたびにアーカイブする（プロジェクトの「Item closed」は Issue だけが対象のため。PR が閉じたときに動くワークフローにすると、Dependabot が閉じた場合に Secrets の `PROJECT_TOKEN` が渡されないので、承認時に行う）。しまったものは右上の … → Archived items で見られ、Restore で戻せる
-  - 列の名前「承認待ち」「本番反映済み」は、スクリプトが名前で探すので変えない
+  - 列の名前「未着手」「作業中」「承認待ち」「本番反映済み」と、項目「種類」とその選択肢「PR」は、スクリプトが名前で探すので変えない（変えるときはスクリプトも直す）
 
 ### Issue の作り方
 

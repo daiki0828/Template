@@ -185,6 +185,7 @@ Issue の種類（Type）は Task・Bug・Feature の 3 つ。Issue テンプレ
 - **PR テンプレート**（`.github/pull_request_template.md`）: そのまま使える。Issue に対応する PR は「関連タスク」に `Closes #番号` と書くと、マージしたときに Issue が自動で閉じる
 - **`CLAUDE.md`**: Claude Code が新しいセッションの最初に読む約束。「構成」「マイルストーン」「気をつけること」「期限のあるもの」をプロジェクトに合わせて書く
 - **`.claude/agents/user-reviewer.md`**: 作業の最後に使う、利用者目線のレビュー役。「見ること」に、プロジェクトの言葉の決まりや守りたいデータなどを書き足す
+- **`docs/testing/`**: アプリ全体を手で試すテストの進め方とひな形。「章の一覧」「説明と今の機能のずれ」「想定外の使い方の例」と、ひな形の章の名前を、プロジェクトの画面や機能に合わせて書き換える
 - **README**: このファイルを、プロジェクトの説明に書き換える（設定の手順は、残しておくと後で役に立つ）
 
 ## ふだんの流れ（PR から本番まで）
@@ -230,6 +231,8 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 - `labels.json` — 共通のラベル定義（種別・PR・Issue・タスク分解・コメント・ステータス・Dependabot）
 - `CLAUDE.md` — Claude Code 向けの進め方の約束（PR・Issue の作り方、ラベル、バグを見つけたときの手順など）
 - `.claude/agents/user-reviewer.md` — Claude Code の利用者目線のレビュー役。作業の最後に、技術的な面を見るレビューと同時に動かす（決まりは `CLAUDE.md` の「作業の最後のレビュー」）
+- `docs/testing/README.md` — アプリ全体を手で試すテストの進め方（記録 → 確かめ役 → 突き合わせ）
+- `docs/testing/templates/` — 上のひな形（記録・確認用・確認結果・突き合わせ・確かめ役への指示文）。1 回のテストごとに `docs/testing/<YYYY-MM-DD>/` にコピーして使う
 
 ## ラベル管理について
 GitHub のラベルは、リポジトリを作るたびに手動で作り直すのが面倒になりがち。このテンプレートでは、`labels.json` に定義した内容を GitHub Actions（`sync-labels.yml`）で自動的に反映する（[3.](#3-ラベルを反映する)）。

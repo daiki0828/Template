@@ -14,12 +14,23 @@
 ### PR からマージ・本番反映までの流れ
 
 1. 変更はすべて作業用ブランチで行い、PR は**ドラフト**で作る。ドラフトは「作業中なのでマージしない」という目印
+   - ブランチの名前は `<種類>/<Issue の番号>-<中身>`（例: `feature/12-note-share`）。先頭に `claude/` は付けない。中身は短い英語で、単語は `-` でつなぐ
+   - 種類は `feature`（機能）・`fix`（不具合）・`design`（見た目）・`ci`（CI・デプロイ）・`docs`（文書）・`refactor`・`test`・`setup`（開発環境・パッケージ）
+   - Issue のない小さな直しは番号を除く（例: `fix/login-gap`）
+   - Dependabot（`dependabot/...`）・Revert（`revert-...`）など、GitHub や仕組みが付ける名前は、そのまま使う
 2. 作業が終わり、CI がすべて成功したら、Claude が PR を **Ready for review** に切り替えて、チャットでも知らせる。**Ready for review の PR だけマージしてよい**
-3. マージは利用者が行う。Claude はマージしない
+3. マージは利用者が行う。Claude はマージしない（Dependabot の PR だけは下の例外がある）
+   - **Dependabot の PR**: Claude が更新の中身（変更履歴）を調べ、アプリへの影響を判断する（この扱いでよいかは、プロジェクトごとに利用者と決めて書き換える）
+     - 影響が小さいとき: CI が通ったら Claude がマージしてよい。マージしたこと（どの部品を何から何へ、変わった点、アプリへの影響）を必ず報告する
+     - 影響が大きいとき: 何もしない（マージも、まとめる PR も作らない）。マージしたら何が変わるかを報告して、利用者の判断を待つ
+     - 同じ版にそろえる必要がある部品（同じフレームワークの本体と、その CLI・プラグインなど）は、1 つの PR にまとめてから同じように扱い、元の PR は閉じる
+     - main より古い PR はマージできない（ルールで最新を求めているとき）ので、`gh api -X PUT repos/<持ち主>/<リポジトリ>/pulls/<番号>/update-branch` で main を取り込み、CI が通ってからマージする
 4. 開いている PR にあとから変更を足すときは、push の**前に** PR をドラフトに戻し、チャットでも伝える（push とマージが重なると、追加分が main に入らない）
 5. マージすると、`cd.yml` が本番の前で止まり、マージした PR に承認・却下の画面のリンクをコメントする
 6. 利用者が、Actions の画面（または GitHub Mobile アプリの通知）の「Review deployments」で **production** を承認すると、本番に反映される
 7. Claude は、承認後の反映が終わるまで見届けて、結果を知らせる
+   - PR がマージされたら、Claude はその版の `cd.yml` の実行を見張り始める。利用者が「承認しました」と知らせなくても、承認されたことに自分で気づいて、そのまま反映まで見届ける（承認を待つ間は、承認待ちであることだけを伝えて待つ）
+   - 承認されたことに気づいたら、それより古い承認待ちの `cd.yml` の実行を、聞かずに取り消す（新しい実行に古い変更もすべて入っているため）。新しい実行は残す
 
 ### バグを見つけたとき
 
@@ -35,7 +46,7 @@
 
 ### ラベル・マイルストーン・プロジェクト
 
-PR を作ったら、毎回ラベルとマイルストーンを付ける（`mcp__github__issue_write` の update で、PR の番号に付けられる）。
+PR を作ったら、毎回ラベルとマイルストーンを付ける（PR の番号に、Issue と同じやり方で付けられる。下の「GitHub の操作」）。
 
 - **ラベル**: `labels.json` の定義から、内容に合うものを付ける（複数可）
   - 不具合の修正 → `fix`、機能追加 → `feature`、仕様の変更 → `spec-change`
@@ -57,15 +68,38 @@ PR を作ったら、毎回ラベルとマイルストーンを付ける（`mcp_
   - 承認待ち: PR をマージすると移る
   - 本番反映済み: 承認されると `cd.yml` の `project` ジョブが、今回出した版に含まれる PR を移す（`.github/scripts/move-released-to-done.sh`）。閉じた Issue もここに移る
   - マージせずに閉じた PR（Dependabot の PR をまとめて取り込んだときなど）は、どの列にも自動で動かないので、`project` ジョブが承認のたびにアーカイブする（プロジェクトの「Item closed」は Issue だけが対象のため。PR が閉じたときに動くワークフローにすると、Dependabot が閉じた場合に Secrets の `PROJECT_TOKEN` が渡されないので、承認時に行う）。しまったものは右上の … → Archived items で見られ、Restore で戻せる
+  - **Auto-archive items**（プロジェクトの Workflows）をオンにする。条件は `is:issue,pr is:closed,merged updated:<@today-4w`（閉じた・マージしてから 4 週間たったものを、12 時間ごとに自動でしまう）。しまったものは右上の … → Archived items で見られ、Restore で戻せる
+    - マージしてから 4 週間以上承認しないと、PR が「承認待ち」のまましまわれ、承認しても「本番反映済み」に自動で移らない。そのときは Archived items から Restore する（まだ承認していなければ次の承認で移る。承認済みなら手で「本番反映済み」へ移す）
+    - 2 週間ではなく 4 週間にしているのは、この食い違いを起こしにくくするため
   - 列の名前「承認待ち」「本番反映済み」は、スクリプトが名前で探すので変えない
 
 ### Issue の作り方
 
-- Claude が Issue を作るときは、**Type・ラベル・マイルストーン**を付ける（`mcp__github__issue_write` の `type`・`labels`・`milestone`）
-  - Type は 3 つ: `Task`（作業）・`Bug`（不具合）・`Feature`（機能の要望）。Issue テンプレートと同じ考え方で選ぶ
-  - Issue の Fields に「開始日」「終了日」を作ってあれば、予定が分かっている Issue には `issue_fields` で入れる
+- **作業を始める前に、Issue を作る**（頼まれなくても作る）。新しい機能・不具合の修正・調査など、PR になる作業はすべて対象。すでに対応する Issue があれば、それを使う
+  - 大きな作業は、相談で中身が決まった時点で親と子の Issue に分けて作っておき、作業はその子の Issue ごとに進める
+  - レビューで見つかって今回は直さないこと（あとで対応するもの）も、Issue に残す
+- Claude が Issue を作るときは、**Type・ラベル・マイルストーン・優先度**を付ける（作り方は下の「GitHub の操作」）
+  - Type は 3 つ: `Task`（作業）・`Bug`（不具合）・`Feature`（機能の要望）。Issue テンプレートと同じ考え方で選ぶ（不具合の報告 → Bug、機能の要望 → Feature、調査・質問 → Task）
+  - Issue の Fields（独自の項目。作り方は README の「9. Issue の項目を作る」）を作ってあれば、次を入れる
+    - **`優先度`**（Single select）: `高`（公開や利用者に大きく関わるので先にやる）・`中`（次の版までにやる）・`低`（手が空いたらやる）。Issue を作るたびに必ず付ける
+    - **`開始日`**・**`終了日`**（Date）: 予定が分かっている Issue に入れる。値は `2027-03-31` の形
+    - 項目の ID はプロジェクト（アカウント・組織）ごとに違うので、作ったらここに書く（例: 優先度 `<ID>`・開始日 `<ID>`・終了日 `<ID>`）。調べ方: Issue の画面で一度手で値を入れてから、`gh api repos/<持ち主>/<リポジトリ>/issues/<番号> --jq .issue_field_values` を見る（`field_id` が ID）
+    - 入れ方（REST）: `echo '{"issue_field_values":[{"field_id":<優先度の ID>,"value":"高"}]}' | gh api -X POST repos/<持ち主>/<リポジトリ>/issues/<番号>/issue-field-values --input -`（選択肢は名前で入れられる。日付も同じ形で、`value` に `2027-03-31` を入れる）
 - Issue に対応する PR を作るときは、PR の説明の「関連タスク」に **`Closes #番号`** を書く。マージすると Issue が自動で閉じる
 - 大きな作業は、**親の Issue と子の Issue（Sub-issues）**に分ける。先にやる必要がある Issue があるときは、Relationships の Blocked by でつなぐ
+
+### GitHub の操作（2026/12 から）
+
+GitHub へのつなぎ方が変わり、GitHub の MCP ツール（`mcp__github__*`）と `gh` の GraphQL（`gh pr`・`gh issue` など）が使えなくなった。`gh api` の REST で行う（`<持ち主>/<リポジトリ>` は、このリポジトリの名前に書き換える）。
+
+- Issue を作る: `gh api -X POST repos/<持ち主>/<リポジトリ>/issues --input <JSON>`（`title`・`body`・`labels`・`milestone`（番号）・`type`（`Task` など）を入れる）
+- ラベル: `gh api -X POST repos/<持ち主>/<リポジトリ>/issues/<番号>/labels -f "labels[]=<名前>"`、マイルストーン: `gh api -X PATCH repos/<持ち主>/<リポジトリ>/issues/<番号> -F milestone=<番号>`（PR の番号にも同じやり方で付けられる）
+- 子の Issue: `gh api -X POST repos/<持ち主>/<リポジトリ>/issues/<親>/sub_issues -F sub_issue_id=<子の id>`（番号ではなく `id`）
+- Blocked by: `gh api -X POST repos/<持ち主>/<リポジトリ>/issues/<番号>/dependencies/blocked_by -F issue_id=<先にやる Issue の id>`
+- PR を作る: `gh api -X POST repos/<持ち主>/<リポジトリ>/pulls -f title=... -f head=<ブランチ> -f base=main -F draft=true -F body=@<ファイル>`
+- Ready for review: `gh api -X POST repos/<持ち主>/<リポジトリ>/pulls/<番号>/ccr/ready_for_review`（ドラフトに戻すときは `convert_to_draft`）
+- CI の結果: `gh api repos/<持ち主>/<リポジトリ>/commits/<sha>/check-runs` と `.../status`
+- プロジェクト（GitHub Projects）は GraphQL でしか触れないので、Claude からは操作できない（`cd.yml` の `project` ジョブは Actions の中で動くので問題ない）
 
 ### PR の説明の最後の表記
 

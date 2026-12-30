@@ -230,6 +230,7 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 - `labels.json` — 共通のラベル定義（種別・PR・Issue・タスク分解・コメント・ステータス・Dependabot）
 - `CLAUDE.md` — Claude Code 向けの進め方の約束（PR・Issue の作り方、ラベル、バグを見つけたときの手順など）
 - `.claude/agents/user-reviewer.md` — Claude Code の利用者目線のレビュー役。作業の最後に、技術的な面を見るレビューと同時に動かす（決まりは `CLAUDE.md` の「作業の最後のレビュー」）
+- `.claude/agents/code-reviewer.md`・`security-reviewer.md`・`silent-failure-hunter.md` — 技術的な面を見るレビュー役（作りの良し悪し・守り・黙って失敗するところ）。affaan-m/ECC（Everything Claude Code の 2.2.3）から、言語や画面の部品に寄らないものを選んで入れた。使い分けは `CLAUDE.md` の「作業の最後のレビュー」
 
 ## ラベル管理について
 GitHub のラベルは、リポジトリを作るたびに手動で作り直すのが面倒になりがち。このテンプレートでは、`labels.json` に定義した内容を GitHub Actions（`sync-labels.yml`）で自動的に反映する（[3.](#3-ラベルを反映する)）。

@@ -99,9 +99,9 @@ Template repository からリポジトリを作っても、**ファイル以外�
 | 種類 | 名前 | 使うところ | 内容 |
 |---|---|---|---|
 | Secret | `PROD_API_KEY` | `cd.yml` の `deploy` | 本番に出すのに必要な鍵（例）。`deploy.sh` に合わせて名前を変え、`cd.yml` の `env` も直す |
-| Secret | `PROJECT_TOKEN` | `cd.yml` の `project` | プロジェクトを読み書きできるトークン（作り方は [8.](#8-github-projects-を作る) の 4） |
-| Variable | `PROJECT_TITLE` | `cd.yml` の `project` | プロジェクトの名前。リポジトリ名と同じなら不要 |
-| Variable | `PROJECT_OWNER` | `cd.yml` の `project` | プロジェクトの持ち主。リポジトリの持ち主と同じなら不要（例: リポジトリは組織、プロジェクトは個人のとき） |
+| Secret | `PROJECT_TOKEN` | `cd.yml` の `project`・`project-in-progress.yml` | プロジェクトを読み書きできるトークン（作り方は [8.](#8-github-projects-を作る) の 4） |
+| Variable | `PROJECT_TITLE` | `cd.yml` の `project`・`project-in-progress.yml` | プロジェクトの名前。リポジトリ名と同じなら不要 |
+| Variable | `PROJECT_OWNER` | `cd.yml` の `project`・`project-in-progress.yml` | プロジェクトの持ち主。リポジトリの持ち主と同じなら不要（例: リポジトリは組織、プロジェクトは個人のとき） |
 
 トークンなどの期限は、`CLAUDE.md` の「期限のあるもの」に書いておく。
 
@@ -111,7 +111,7 @@ Issue と PR をカンバン（ボード）で管理する。列は次の 4 つ�
 | 列 | 意味 | 動き方 |
 |---|---|---|
 | 未着手 | まだ始めていない | 開いた Issue と PR が自動で入る |
-| 作業中 | 作業している | 手で移す |
+| 作業中 | 作業している | PR を開くと、その PR と `Closes #番号` で結び付いた Issue が自動で移る（`project-in-progress.yml`）。Issue だけで作業するときは手で移す |
 | 承認待ち | マージ済み。本番への反映の承認を待っている | PR をマージすると自動で移る |
 | 本番反映済み | 本番に反映された（Issue は完了） | 承認されると `cd.yml` が自動で移す。閉じた Issue も移る |
 
@@ -121,7 +121,7 @@ Issue と PR をカンバン（ボード）で管理する。列は次の 4 つ�
    - **Import items from repository** にチェックを入れ、このリポジトリを選ぶ（開いた Issue と PR が自動で入るようになる）
 2. **列の名前を変える**
    - 列の名前の右の **…** → **Edit details** で、上の表の 4 つの名前と説明に変える（足りない列は右端の **＋** で作る）
-   - 「承認待ち」「本番反映済み」は、スクリプトが名前で探すので**このとおり**にする
+   - 「未着手」「作業中」「承認待ち」「本番反映済み」は、スクリプトが名前で探すので**このとおり**にする
 3. **自動で動く設定（Workflows）**
    - 右上の **Workflows** で、次のように設定する（それぞれ **Edit** → 設定 → **Save and turn on workflow**）
 
@@ -137,24 +137,29 @@ Issue と PR をカンバン（ボード）で管理する。列は次の 4 つ�
    - マージしてから 4 週間以上承認しないと、PR が「承認待ち」のまましまわれ、承認しても「本番反映済み」に移らない。そのときは Archived items から戻す
    - **マージせずに閉じた PR**（Dependabot の PR をまとめて取り込んだときなど）は、Item closed の対象外なので「未着手」に残る。これは、承認のたびに `cd.yml` の `project` ジョブがアーカイブする（Archived items から戻せる）
      - PR が閉じたときに動くワークフローにしないのは、Dependabot が閉じた場合に Secrets（`PROJECT_TOKEN`）が渡されず動かないため
-4. **トークンを作る**（承認後に「本番反映済み」へ移すのに使う）
+4. **トークンを作る**（PR を開いたときに「作業中」へ、承認後に「本番反映済み」へ移すのに使う）
    - 右上のアイコン → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)**
    - **Note** に用途（例: `<リポジトリ名> project`）、**Expiration** に期限（例: 1 年）、**Scopes** は **`project` だけ**にチェックして作る
    - 表示されたトークンをコピーし、[7.](#7-secrets-と-variables-を登録する) の `PROJECT_TOKEN` に登録する（この画面でしか見られない）
    - 登録しないあいだは、列が自動で移らないだけで、本番への反映は止まらない
-5. **ビューを作る**（ビューの名前は自由に付けてよい）
+   - Dependabot の PR では Secrets が渡らないので、PR を開いても「作業中」には移らない（「種類」は承認のときに入る）
+5. **項目「種類」を作る**（ボードで PR を Issue より上に並べるため）
+   - 表のビューの右端の **＋** → **New field** で、名前 `種類`、種類 **Single select**、選択肢 `PR`・`Issue` を作る（名前はスクリプトが探すので**このとおり**にする）
+   - PR を開くと `project-in-progress.yml` が「PR」を入れる。Dependabot の PR など、開いたときに入らなかったものは、承認のたびに `cd.yml` の `project` ジョブが入れる。Issue には入らない（空のまま）
+   - 項目を作らないあいだは、「種類」を入れないだけで、列の移動は動く
+6. **ビューを作る**（ビューの名前は自由に付けてよい）
    - 「＋ New view」で作り、ビューの名前は ▾ → **Rename view**、表示の設定は右上の **View** で変えて **Save**
 
    | ビュー | 作り方 | 使いみち |
    |---|---|---|
-   | ボード | Board（Status の列）。View → Fields で Labels・Milestone・Type をカードに出す | 進み具合を見る |
+   | ボード | Board（Status の列）。View → Fields で Labels・Milestone・Type をカードに出す。View → **Sort by** を「種類」→「優先度」（優先度は [9.](#9-issue-の日付の項目を作る任意) で作ったとき） | 進み具合を見る。どの列でも PR が Issue より上に出る |
    | 一覧 | Table。View → Fields で Labels・Milestone・Type、Sort by を Updated | 種類・目標を並べて見る。最近動いたものが上に来る |
    | マイルストーン別 | Board で、View → **Swimlanes** を Milestone | 目標ごとに、どこまで進んだかを見る（Board の列の分け方は Status しか選べないので、Swimlanes を使う） |
    | ロードマップ | Roadmap で、View → Dates に開始日・終了日（または Milestone） | 予定を時間軸で見る（[9.](#9-issue-の日付の項目を作る任意) の日付の項目が必要） |
 
    - マイルストーン別で、絞り込みの欄に `-status:本番反映済み` と入れると、目標ごとの残りの作業だけを見られる
    - 「作業中」の列の **…** → **Set limit** で上限（例: 3）を決めると、抱えすぎたときに知らせてくれる
-6. **Insights（任意）**: 右上の **Insights** で、Status ごとの件数や、完了した数の推移のグラフを作れる
+7. **Insights（任意）**: 右上の **Insights** で、Status ごとの件数や、完了した数の推移のグラフを作れる
 
 ### 9. Issue の日付の項目を作る（任意）
 予定（いつ始めて、いつまでに終わらせるか）を管理したいときに作る。
@@ -220,7 +225,9 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 - `.github/workflows/ci.yml` — main への push・PR のときにテストを実行（Node.js 24）。`node_modules` を取っておき、`package-lock.json` が変わらなければ `npm ci` を飛ばす。同じ PR に新しい push があると、古い実行は止まる
 - `.github/workflows/cd.yml` — main へのマージ後、承認を待ってから本番に出す（`deploy.sh`）。承認した版に `release-<番号>` のタグを付け、ラベルの付け替えと GitHub Projects の列の移動もする
 - `.github/scripts/relabel-released.sh` — 承認後に、ラベル `承認待ち` の PR のうち今回出したものを `本番反映済み` に付け替える
-- `.github/scripts/move-released-to-done.sh` — 承認後に、GitHub Projects の「承認待ち」の PR のうち今回出したものを「本番反映済み」へ移し、マージせずに閉じた PR をアーカイブする（個人・組織どちらのプロジェクトにも対応）
+- `.github/scripts/move-released-to-done.sh` — 承認後に、GitHub Projects の「承認待ち」の PR のうち今回出したものを「本番反映済み」へ移し、マージせずに閉じた PR をアーカイブし、項目「種類」が空の PR に「PR」を入れる（個人・組織どちらのプロジェクトにも対応）。テストは `bash .github/scripts/tests/move-released-to-done.test.sh`
+- `.github/workflows/project-in-progress.yml` — PR を開いた（ドラフトも含む）・開き直した・説明を書き直したときに、その PR と `Closes #番号` で結び付いた Issue を GitHub Projects の「作業中」へ移し、PR の項目「種類」に「PR」を入れる
+- `.github/scripts/move-opened-to-in-progress.sh` — 上の中身（「未着手」か列が空のものだけ移す。個人・組織どちらのプロジェクトにも対応）。テストは `bash .github/scripts/tests/move-opened-to-in-progress.test.sh`
 - `.github/workflows/sync-labels.yml` — `labels.json` の内容を GitHub のラベルへ反映
 - `.github/workflows/cleanup-branches.yml` — 使い終わったブランチをまとめて消す（手で動かす。Actions の画面の「Run workflow」）。main に取り込み済みのブランチと、閉じた PR のブランチを消し、main と開いている PR のブランチは残す。はじめは「試し」（一覧を出すだけ）で、消すときは `dry_run` のチェックを外す。一覧は実行のまとめ（Summary）のページに表で出る
 - `.github/scripts/cleanup-branches.sh` — 上の中身。テストは `bash .github/scripts/tests/cleanup-branches.test.sh`

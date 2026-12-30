@@ -184,6 +184,7 @@ Issue の種類（Type）は Task・Bug・Feature の 3 つ。Issue テンプレ
 - **Issue テンプレート**（`.github/ISSUE_TEMPLATE/`）: 不具合の報告の「どこで起きましたか」の選択肢（Web・iOS・Android など）を、プロジェクトに合わせて直す。問い合わせ窓口があれば `config.yml` の `contact_links` に書く
 - **PR テンプレート**（`.github/pull_request_template.md`）: そのまま使える。Issue に対応する PR は「関連タスク」に `Closes #番号` と書くと、マージしたときに Issue が自動で閉じる
 - **`CLAUDE.md`**: Claude Code が新しいセッションの最初に読む約束。「構成」「マイルストーン」「気をつけること」「期限のあるもの」をプロジェクトに合わせて書く
+- **`docs/testing/`**: アプリ全体を手で試すテストの進め方とひな形。「章の一覧」「説明と今の機能のずれ」「想定外の使い方の例」と、ひな形の章の名前を、プロジェクトの画面や機能に合わせて書き換える
 - **README**: このファイルを、プロジェクトの説明に書き換える（設定の手順は、残しておくと後で役に立つ）
 
 ## ふだんの流れ（PR から本番まで）
@@ -228,6 +229,8 @@ Revert の PR も直す PR も、ふだんと同じ流れ（ドラフト → Rea
 - `.github/pull_request_template.md` — PR テンプレート
 - `labels.json` — 共通のラベル定義（種別・PR・Issue・タスク分解・コメント・ステータス・Dependabot）
 - `CLAUDE.md` — Claude Code 向けの進め方の約束（PR・Issue の作り方、ラベル、バグを見つけたときの手順など）
+- `docs/testing/README.md` — アプリ全体を手で試すテストの進め方（記録 → 確かめ役 → 突き合わせ）
+- `docs/testing/templates/` — 上のひな形（記録・確認用・確認結果・突き合わせ・確かめ役への指示文）。1 回のテストごとに `docs/testing/<YYYY-MM-DD>/` にコピーして使う
 
 ## ラベル管理について
 GitHub のラベルは、リポジトリを作るたびに手動で作り直すのが面倒になりがち。このテンプレートでは、`labels.json` に定義した内容を GitHub Actions（`sync-labels.yml`）で自動的に反映する（[3.](#3-ラベルを反映する)）。
